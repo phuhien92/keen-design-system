@@ -1,6 +1,6 @@
 {
   "name": "@keen/design-system",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Keen's React components, generated token stylesheet, and typed token map. Hosts theme it and never modify it.",
@@ -26,8 +26,8 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/build-styles.ts"
   },
   "peerDependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
   },
   "dependencies": {
     "lucide-react": "^1.63.0"
