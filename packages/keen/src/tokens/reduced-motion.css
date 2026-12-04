@@ -14,4 +14,9 @@
   [data-keen-root] * {
     scroll-behavior: auto !important;
   }
+
+  [data-keen-root] .keen-chat-dots span {
+    animation: none;
+    opacity: 1;
+  }
 }
