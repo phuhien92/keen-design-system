@@ -6286,6 +6286,687 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "a5a0991bd3",
+      "x": 6000,
+      "y": 200,
+      "name": "Example · names · light",
+      "width": 464,
+      "fill": "$canvas.frame-background",
+      "cornerRadius": 24,
+      "layout": "vertical",
+      "gap": 20,
+      "padding": 32,
+      "children": [
+        {
+          "type": "frame",
+          "id": "de87d7f0a8",
+          "name": "Annotation / Heading",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 4,
+          "children": [
+            {
+              "type": "text",
+              "id": "3cd26c2e30",
+              "name": "Annotation / Index",
+              "fill": "$canvas.annotation-label",
+              "content": "EXAMPLE · NAMES",
+              "fontFamily": "Inter",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "letterSpacing": 1
+            },
+            {
+              "type": "text",
+              "id": "b5794b6dc7",
+              "name": "Annotation / Title",
+              "fill": "$canvas.annotation-title",
+              "content": "Message names",
+              "fontFamily": "Inter",
+              "fontSize": 22,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "1071375725",
+              "name": "Annotation / Summary",
+              "fill": "$canvas.annotation-summary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Optional speaker names and message details.",
+              "lineHeight": 1.45,
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "90ea247a59",
+          "name": "Chat",
+          "clip": true,
+          "width": 400,
+          "height": 620,
+          "fill": "$color.semantic.surface",
+          "cornerRadius": "$radius.semantic.container",
+          "stroke": "$color.semantic.border",
+          "strokeWidth": 1,
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "599e40a912",
+              "name": "Header (slot: header)",
+              "width": "fill_container",
+              "stroke": "$color.semantic.border",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "padding": "$space.semantic.inset-md",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "5f00fef394",
+                  "name": "Title",
+                  "fill": "$color.semantic.text-primary",
+                  "content": "Assistant",
+                  "lineHeight": "$font.semantic.line-height-body",
+                  "fontFamily": "$font.semantic.family-body",
+                  "fontSize": "$font.semantic.size-title",
+                  "fontWeight": "$font.semantic.weight-strong",
+                  "metadata": {
+                    "type": "keen-part",
+                    "component": "Chat",
+                    "part": "header",
+                    "element": "title"
+                  }
+                }
+              ],
+              "metadata": {
+                "type": "keen-part",
+                "component": "Chat",
+                "part": "header"
+              }
+            },
+            {
+              "type": "frame",
+              "id": "17386cebfe",
+              "name": "Message log",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": "$chat.message-gap",
+              "padding": "$space.semantic.inset-md",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "5aba9c42c9",
+                  "name": "Message with name",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "b4074c7df8",
+                      "name": "Message name",
+                      "content": "You · voice",
+                      "fill": "$color.semantic.text-subtle",
+                      "fontFamily": "$font.semantic.family-body",
+                      "fontSize": "$font.semantic.size-caption",
+                      "metadata": {
+                        "type": "keen-part",
+                        "component": "Chat",
+                        "part": "message-name"
+                      }
+                    },
+                    {
+                      "id": "b742094848",
+                      "type": "ref",
+                      "ref": "X0DYY",
+                      "name": "User message",
+                      "width": "fill_container",
+                      "descendants": {
+                        "sSqbJ": {
+                          "content": "What does Keen own versus the host?"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "63ff73a47a",
+                  "name": "Message with name",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "alignItems": "start",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "f3e50a6355",
+                      "name": "Message name",
+                      "content": "Assistant",
+                      "fill": "$color.semantic.text-subtle",
+                      "fontFamily": "$font.semantic.family-body",
+                      "fontSize": "$font.semantic.size-caption",
+                      "metadata": {
+                        "type": "keen-part",
+                        "component": "Chat",
+                        "part": "message-name"
+                      }
+                    },
+                    {
+                      "id": "dd43a4ad21",
+                      "type": "ref",
+                      "ref": "VIwGB",
+                      "name": "Assistant message",
+                      "width": "fill_container",
+                      "descendants": {
+                        "MvYA9": {
+                          "content": "Keen owns the chat UI, its behavior, accessibility, tokens, and docs. Your app owns the AI provider, credentials, persistence, and the conversation lifecycle, and connects them through an adapter."
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "metadata": {
+                "type": "keen-part",
+                "component": "Chat",
+                "part": "log"
+              }
+            },
+            {
+              "id": "bbf2e4b720",
+              "type": "ref",
+              "ref": "rNbH6",
+              "name": "Composer",
+              "width": "fill_container",
+              "descendants": {
+                "ObpBo": {
+                  "stroke": "$color.semantic.focus",
+                  "strokeWidth": 2
+                },
+                "Peu3t": {
+                  "content": "Can a host change the bubble color?",
+                  "fill": "$color.semantic.text-primary"
+                }
+              }
+            }
+          ],
+          "metadata": {
+            "type": "keen-part",
+            "component": "Chat",
+            "part": "root"
+          }
+        },
+        {
+          "type": "frame",
+          "id": "8434766800",
+          "name": "Annotation / Intent",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "id": "3f0f476000",
+              "name": "Intent / Focus",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "cf6149ceca",
+                  "name": "Intent Key",
+                  "fill": "$canvas.annotation-label",
+                  "textGrowth": "fixed-width",
+                  "width": 72,
+                  "content": "FOCUS",
+                  "fontFamily": "Inter",
+                  "fontSize": 10,
+                  "fontWeight": "700",
+                  "letterSpacing": 0.8
+                },
+                {
+                  "type": "text",
+                  "id": "f6cd15a725",
+                  "name": "Intent Text",
+                  "fill": "$canvas.annotation-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Returned to the input after send and stays there (focus ring shown).",
+                  "lineHeight": 1.45,
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "7999811cb0",
+              "name": "Intent / Keyboard",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "ef4171aba5",
+                  "name": "Intent Key",
+                  "fill": "$canvas.annotation-label",
+                  "textGrowth": "fixed-width",
+                  "width": 72,
+                  "content": "KEYBOARD",
+                  "fontFamily": "Inter",
+                  "fontSize": 10,
+                  "fontWeight": "700",
+                  "letterSpacing": 0.8
+                },
+                {
+                  "type": "text",
+                  "id": "ce4e48650b",
+                  "name": "Intent Text",
+                  "fill": "$canvas.annotation-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Enter sends the drafted message. Stop is gone, Send is back.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "59bdbc759a",
+              "name": "Intent / Announce",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "714fbe1bc4",
+                  "name": "Intent Key",
+                  "fill": "$canvas.annotation-label",
+                  "textGrowth": "fixed-width",
+                  "width": 72,
+                  "content": "ANNOUNCE",
+                  "fontFamily": "Inter",
+                  "fontSize": 10,
+                  "fontWeight": "700",
+                  "letterSpacing": 0.8
+                },
+                {
+                  "type": "text",
+                  "id": "413c5fb28f",
+                  "name": "Intent Text",
+                  "fill": "$canvas.annotation-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "aria-busy clears. The full message is not re-read.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "358ddb8153",
+      "x": 6000,
+      "y": 1260,
+      "name": "Example · names · dark",
+      "theme": {
+        "mode": "dark"
+      },
+      "width": 464,
+      "fill": "$canvas.frame-background",
+      "cornerRadius": 24,
+      "layout": "vertical",
+      "gap": 20,
+      "padding": 32,
+      "children": [
+        {
+          "type": "frame",
+          "id": "7fa05a2959",
+          "name": "Annotation / Heading",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 4,
+          "children": [
+            {
+              "type": "text",
+              "id": "c8d5711745",
+              "name": "Annotation / Index",
+              "fill": "$canvas.annotation-label",
+              "content": "EXAMPLE · NAMES",
+              "fontFamily": "Inter",
+              "fontSize": 11,
+              "fontWeight": "600",
+              "letterSpacing": 1
+            },
+            {
+              "type": "text",
+              "id": "aa4a783371",
+              "name": "Annotation / Title",
+              "fill": "$canvas.annotation-title",
+              "content": "Message names",
+              "fontFamily": "Inter",
+              "fontSize": 22,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "2d644e1446",
+              "name": "Annotation / Summary",
+              "fill": "$canvas.annotation-summary",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Optional speaker names and message details.",
+              "lineHeight": 1.45,
+              "fontFamily": "Inter",
+              "fontSize": 13,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "32b942125e",
+          "name": "Chat",
+          "clip": true,
+          "width": 400,
+          "height": 620,
+          "fill": "$color.semantic.surface",
+          "cornerRadius": "$radius.semantic.container",
+          "stroke": "$color.semantic.border",
+          "strokeWidth": 1,
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "b0b6997397",
+              "name": "Header (slot: header)",
+              "width": "fill_container",
+              "stroke": "$color.semantic.border",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "padding": "$space.semantic.inset-md",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "9606bb3b8e",
+                  "name": "Title",
+                  "fill": "$color.semantic.text-primary",
+                  "content": "Assistant",
+                  "lineHeight": "$font.semantic.line-height-body",
+                  "fontFamily": "$font.semantic.family-body",
+                  "fontSize": "$font.semantic.size-title",
+                  "fontWeight": "$font.semantic.weight-strong",
+                  "metadata": {
+                    "type": "keen-part",
+                    "component": "Chat",
+                    "part": "header",
+                    "element": "title"
+                  }
+                }
+              ],
+              "metadata": {
+                "type": "keen-part",
+                "component": "Chat",
+                "part": "header"
+              }
+            },
+            {
+              "type": "frame",
+              "id": "9160f4cdf4",
+              "name": "Message log",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": "$chat.message-gap",
+              "padding": "$space.semantic.inset-md",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "64d3b1ef23",
+                  "name": "Message with name",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "4da0990b00",
+                      "name": "Message name",
+                      "content": "You · voice",
+                      "fill": "$color.semantic.text-subtle",
+                      "fontFamily": "$font.semantic.family-body",
+                      "fontSize": "$font.semantic.size-caption",
+                      "metadata": {
+                        "type": "keen-part",
+                        "component": "Chat",
+                        "part": "message-name"
+                      }
+                    },
+                    {
+                      "id": "110b9b6057",
+                      "type": "ref",
+                      "ref": "X0DYY",
+                      "name": "User message",
+                      "width": "fill_container",
+                      "descendants": {
+                        "sSqbJ": {
+                          "content": "What does Keen own versus the host?"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "3ea7347244",
+                  "name": "Message with name",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "alignItems": "start",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "bfbff2a481",
+                      "name": "Message name",
+                      "content": "Assistant",
+                      "fill": "$color.semantic.text-subtle",
+                      "fontFamily": "$font.semantic.family-body",
+                      "fontSize": "$font.semantic.size-caption",
+                      "metadata": {
+                        "type": "keen-part",
+                        "component": "Chat",
+                        "part": "message-name"
+                      }
+                    },
+                    {
+                      "id": "84dd80a1aa",
+                      "type": "ref",
+                      "ref": "VIwGB",
+                      "name": "Assistant message",
+                      "width": "fill_container",
+                      "descendants": {
+                        "MvYA9": {
+                          "content": "Keen owns the chat UI, its behavior, accessibility, tokens, and docs. Your app owns the AI provider, credentials, persistence, and the conversation lifecycle, and connects them through an adapter."
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "metadata": {
+                "type": "keen-part",
+                "component": "Chat",
+                "part": "log"
+              }
+            },
+            {
+              "id": "376c7c7a0a",
+              "type": "ref",
+              "ref": "rNbH6",
+              "name": "Composer",
+              "width": "fill_container",
+              "descendants": {
+                "ObpBo": {
+                  "stroke": "$color.semantic.focus",
+                  "strokeWidth": 2
+                },
+                "Peu3t": {
+                  "content": "Can a host change the bubble color?",
+                  "fill": "$color.semantic.text-primary"
+                }
+              }
+            }
+          ],
+          "metadata": {
+            "type": "keen-part",
+            "component": "Chat",
+            "part": "root"
+          }
+        },
+        {
+          "type": "frame",
+          "id": "3aec87503a",
+          "name": "Annotation / Intent",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 8,
+          "children": [
+            {
+              "type": "frame",
+              "id": "531037bcb5",
+              "name": "Intent / Focus",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "0720cb7bc6",
+                  "name": "Intent Key",
+                  "fill": "$canvas.annotation-label",
+                  "textGrowth": "fixed-width",
+                  "width": 72,
+                  "content": "FOCUS",
+                  "fontFamily": "Inter",
+                  "fontSize": 10,
+                  "fontWeight": "700",
+                  "letterSpacing": 0.8
+                },
+                {
+                  "type": "text",
+                  "id": "c9d3d34327",
+                  "name": "Intent Text",
+                  "fill": "$canvas.annotation-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Returned to the input after send and stays there (focus ring shown).",
+                  "lineHeight": 1.45,
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "0639f30f42",
+              "name": "Intent / Keyboard",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "0bd3c57355",
+                  "name": "Intent Key",
+                  "fill": "$canvas.annotation-label",
+                  "textGrowth": "fixed-width",
+                  "width": 72,
+                  "content": "KEYBOARD",
+                  "fontFamily": "Inter",
+                  "fontSize": 10,
+                  "fontWeight": "700",
+                  "letterSpacing": 0.8
+                },
+                {
+                  "type": "text",
+                  "id": "8ffae06e9b",
+                  "name": "Intent Text",
+                  "fill": "$canvas.annotation-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Enter sends the drafted message. Stop is gone, Send is back.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "838dbf4e39",
+              "name": "Intent / Announce",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "b24f517ea7",
+                  "name": "Intent Key",
+                  "fill": "$canvas.annotation-label",
+                  "textGrowth": "fixed-width",
+                  "width": 72,
+                  "content": "ANNOUNCE",
+                  "fontFamily": "Inter",
+                  "fontSize": 10,
+                  "fontWeight": "700",
+                  "letterSpacing": 0.8
+                },
+                {
+                  "type": "text",
+                  "id": "0b3e1eccc1",
+                  "name": "Intent Text",
+                  "fill": "$canvas.annotation-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "aria-busy clears. The full message is not re-read.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "Inter",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "themes": {

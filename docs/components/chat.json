@@ -6,7 +6,7 @@
   "summary": "A provider-agnostic AI chat panel. Keen renders the conversation, streams the assistant reply, and owns keyboard, focus, and screen-reader behavior. The host connects its AI provider through an adapter and keeps the conversation.",
   "design": {
     "source": "design/keen.pen",
-    "note": "The .pen file is the visual review artifact, drawn by the design agent. Its variables block is generated from tokens/*.json and design/canvas.json by pnpm tokens:build, so it is never edited by hand. Each layer that draws a part carries keen-part metadata naming its component, part, and element; that metadata, not the layer name, links the design to this contract. Pen 0.3 cannot bind width or height to a variable, so chat.message-max-width and chat.composer-height are applied as numbers and named in the metadata's sizes."
+    "note": "The .pen file is the visual review artifact, drawn by the design agent. Its variables block is generated from tokens/*.json and design/canvas.json by pnpm tokens:build, so it is never edited by hand. The optional name line is shown in design/exports/chat-names-light.png and design/exports/chat-names-dark.png. Each layer that draws a part carries keen-part metadata naming its component, part, and element; that metadata, not the layer name, links the design to this contract. Pen 0.3 cannot bind width or height to a variable, so chat.message-max-width and chat.composer-height are applied as numbers and named in the metadata's sizes."
   },
   "boundary": {
     "keen": ["Chat UI and layout", "State machine and streaming behavior", "Keyboard, focus, and screen-reader behavior", "Tokens and override points", "Component docs"],
@@ -44,7 +44,7 @@
     { "part": "log", "element": "div > ol", "description": "Scrollable conversation. One li per message, notice, or pending reply." },
     { "part": "message-user", "element": "li", "description": "User text in an end-aligned bubble.", "elements": [{ "name": "bubble", "description": "The bubble that holds the message text." }] },
     { "part": "message-assistant", "element": "li", "description": "Assistant text in a start-aligned bubble, plus a status line when stopped.", "elements": [{ "name": "bubble", "description": "The bubble that holds the reply text." }, { "name": "status", "description": "The stopped or error status line below the bubble." }] },
-    { "part": "message-name", "element": "span", "drawn": false, "description": "The visible name line above a message, shown only with showNames: the speaker name, then the detail. Not drawn yet; the design adds it in the next piece." },
+    { "part": "message-name", "element": "span", "description": "The visible name line above a message, shown only with showNames: the speaker name, then the detail." },
     { "part": "message-pending", "element": "li", "description": "Thinking indicator shown while loading.", "elements": [{ "name": "bubble", "description": "The bubble that holds the thinking dots and label." }] },
     { "part": "error-notice", "element": "li > div[role=alert]", "description": "Error title, detail, and the Retry button.", "elements": [{ "name": "title", "description": "The error title." }, { "name": "detail", "description": "The error detail text." }, { "name": "retry", "description": "The Retry button." }] },
     { "part": "empty", "element": "div", "slot": true, "description": "Default icon, title, and body, or the empty slot.", "elements": [{ "name": "icon", "description": "The decorative icon tile." }, { "name": "title", "description": "labels.emptyTitle." }, { "name": "body", "description": "labels.emptyBody." }, { "name": "suggestions", "description": "The row of suggestion buttons." }] },
@@ -163,8 +163,8 @@
     { "part": "offline-banner", "element": "detail", "property": "color", "token": "color.semantic.text-primary" },
     { "part": "log", "property": "padding", "token": "space.semantic.inset-md" },
     { "part": "log", "property": "gap", "token": "chat.message-gap" },
-    { "part": "message-name", "property": "color", "token": "color.semantic.text-subtle", "drawn": false },
-    { "part": "message-name", "property": "font-size", "token": "font.semantic.size-caption", "drawn": false },
+    { "part": "message-name", "property": "color", "token": "color.semantic.text-subtle" },
+    { "part": "message-name", "property": "font-size", "token": "font.semantic.size-caption" },
     { "part": "message-user", "element": "bubble", "property": "background", "token": "chat.message-user-background" },
     { "part": "message-user", "element": "bubble", "property": "color", "token": "chat.message-user-text" },
     { "part": "message-user", "element": "bubble", "property": "radius", "token": "chat.message-radius" },
