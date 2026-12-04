@@ -319,9 +319,12 @@ describe("announcer", () => {
     expect(announcer.finish("Pi is 3.14 roughly. And more")).toBeNull();
   });
 
-  it("cuts at a newline and keeps a closing quote with its sentence", () => {
-    const announcer = createAnnouncer();
-    expect(announcer.chunk('He said "stop." Then\nlist')).toBe('He said "stop." Then');
+  it("keeps a closing quote with its sentence", () => {
+    expect(createAnnouncer().chunk('He said "stop." Then')).toBe('He said "stop."');
+  });
+
+  it("cuts at a newline", () => {
+    expect(createAnnouncer().chunk("first line\nsecond")).toBe("first line");
   });
 });
 
@@ -400,22 +403,84 @@ describe("host callbacks", () => {
     expect(chat.getSnapshot().state).toBe("stopped");
   });
 
-  it("do not skip publishing when a completion callback throws", async () => {
+  it("report a throwing callback to the diagnostic sink and still publish the transition", async () => {
     const script = scripted();
+    const diagnostics: unknown[] = [];
     const chat = createChatController({
       adapter: script.adapter,
+      onDiagnostic: (e) => diagnostics.push(e),
       onMessagesChange: (m) => {
         if (m.at(-1)?.status === "complete") throw new Error("host bug");
       },
     });
-    const uncaught = vi.fn();
-    process.once("uncaughtException", uncaught);
     chat.send("Hello");
     await script.chunk("Done");
     await script.end();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    process.off("uncaughtException", uncaught);
     expect(chat.getSnapshot().state).toBe("completed");
+    expect(diagnostics).toEqual([new Error("host bug")]);
+  });
+
+  it("a throwing subscriber strands no send, is no adapter error, and does not skip onError", async () => {
+    const script = scripted();
+    const diagnostics: unknown[] = [];
+    const onError = vi.fn();
+    const chat = createChatController({ adapter: script.adapter, onError, onDiagnostic: (e) => diagnostics.push(e) });
+    chat.subscribe(() => {
+      throw new Error("subscriber bug");
+    });
+    chat.send("Hello");
+    await script.chunk("Partial");
+    expect(chat.getSnapshot().state).toBe("streaming");
+    const boom = new Error("network");
+    await script.fail(boom);
+    expect(chat.getSnapshot().state).toBe("error-mid-stream");
+    expect(onError).toHaveBeenCalledWith(boom);
+    expect(script.requests).toHaveLength(1);
+    expect(diagnostics.every((e) => (e as Error).message === "subscriber bug")).toBe(true);
+  });
+
+  it("reports each committed change in order even when a subscriber stops on the first chunk", async () => {
+    const script = scripted();
+    const seen: string[][] = [];
+    let chat!: ReturnType<typeof createChatController>;
+    chat = createChatController({
+      adapter: script.adapter,
+      onMessagesChange: (m) => seen.push(m.map((x) => `${x.role}:${x.status ?? "-"}`)),
+    });
+    chat.subscribe(() => {
+      if (chat.getSnapshot().state === "streaming") chat.stop();
+    });
+    chat.send("Hello");
+    await script.chunk("Partial");
+    expect(seen).toEqual([["user:-"], ["user:-", "assistant:-"], ["user:-", "assistant:stopped"]]);
+  });
+
+  it("a re-entrant stop from an abort listener announces and reports once", async () => {
+    const script = scripted();
+    const changes = vi.fn();
+    const chat = createChatController({ adapter: script.adapter, onMessagesChange: changes });
+    chat.send("Hello");
+    await script.chunk("Partial");
+    script.signals[0]?.addEventListener("abort", () => chat.stop());
+    chat.stop();
+    expect(chat.getSnapshot().announcements.filter((a) => a.text === defaultLabels.stopped)).toHaveLength(1);
+    expect(changes).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears the accepted draft before callbacks run, so a callback can supply the next draft", () => {
+    let chat!: ReturnType<typeof createChatController>;
+    chat = createChatController({ adapter: scripted().adapter, onMessagesChange: () => chat.setDraft("next") });
+    chat.setDraft("first");
+    chat.submitDraft();
+    expect(chat.getSnapshot().draft).toBe("next");
+  });
+
+  it("leaves the draft alone when a send is rejected and when the host sends", () => {
+    const chat = createChatController({ adapter: scripted().adapter, online: false });
+    chat.setDraft("mine");
+    chat.send("host text");
+    chat.submitDraft();
+    expect(chat.getSnapshot().draft).toBe("mine");
   });
 });
 
@@ -463,6 +528,31 @@ describe("rate limit clock", () => {
     vi.advanceTimersByTime(5001);
     expect(chat.getSnapshot().noticeShown).toBe(false);
     expect(chat.retry()).toBe(true);
+  });
+});
+
+describe("rate limit clock stays consistent", () => {
+  it("never shows a non-positive countdown while limited, and an expired limit stays lifted if the clock moves back", () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    const chat = createChatController({
+      adapter: scripted().adapter,
+      rateLimit: { retryAt: new Date("2026-01-01T10:00:01Z") },
+    });
+    const remaining: (number | null)[] = [];
+    chat.subscribe(() => {
+      const s = chat.getSnapshot();
+      if (s.rateLimited) remaining.push(s.remainingMs);
+    });
+    vi.advanceTimersByTime(1500);
+    expect(remaining.every((ms) => ms !== null && ms > 0)).toBe(true);
+    expect(chat.getSnapshot().rateLimited).toBe(false);
+
+    vi.setSystemTime(new Date("2026-01-01T09:00:00Z"));
+    chat.setDraft("x");
+    expect(chat.getSnapshot().rateLimited).toBe(false);
+
+    chat.configure({ rateLimit: { retryAt: new Date("2026-01-01T09:30:00Z") } });
+    expect(chat.getSnapshot().rateLimited).toBe(true);
   });
 });
 
