@@ -472,6 +472,7 @@ describe("host callbacks", () => {
     chat = createChatController({ adapter: scripted().adapter, onMessagesChange: () => chat.setDraft("next") });
     chat.setDraft("first");
     chat.submitDraft();
+    chat.configure({});
     expect(chat.getSnapshot().draft).toBe("next");
   });
 
