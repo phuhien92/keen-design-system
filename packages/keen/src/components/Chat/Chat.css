@@ -1,0 +1,365 @@
+/* Chat. Read only the tokens docs/components/chat.json binds. */
+.keen-chat {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--keen-color-semantic-surface);
+  border: 1px solid var(--keen-color-semantic-border);
+  border-radius: var(--keen-radius-semantic-container);
+  font-family: var(--keen-font-semantic-family-body);
+}
+
+.keen-chat *,
+.keen-chat *::before,
+.keen-chat *::after {
+  box-sizing: border-box;
+}
+
+.keen-chat button,
+.keen-chat textarea {
+  font-family: inherit;
+}
+
+.keen-chat-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.keen-chat-header {
+  padding: var(--keen-space-semantic-inset-md);
+  border-bottom: 1px solid var(--keen-color-semantic-border);
+}
+
+.keen-chat-title {
+  color: var(--keen-color-semantic-text-primary);
+  font-size: var(--keen-font-semantic-size-title);
+  font-weight: var(--keen-font-semantic-weight-strong);
+  line-height: var(--keen-font-semantic-line-height-body);
+}
+
+.keen-chat-offline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--keen-space-semantic-gap-sm);
+  padding: var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-md);
+  background: var(--keen-color-semantic-warning-surface);
+  border-bottom: 1px solid var(--keen-color-semantic-warning);
+  color: var(--keen-color-semantic-warning);
+  font-size: var(--keen-font-semantic-size-caption);
+}
+
+.keen-chat-offline-title {
+  font-weight: var(--keen-font-semantic-weight-strong);
+}
+
+.keen-chat-offline-detail {
+  color: var(--keen-color-semantic-text-primary);
+}
+
+.keen-chat-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--keen-space-semantic-inset-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--keen-chat-message-gap);
+}
+
+.keen-chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--keen-chat-message-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keen-chat-message {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.keen-chat-message-user {
+  align-items: flex-end;
+}
+
+.keen-chat-message-assistant,
+.keen-chat-message-pending {
+  align-items: flex-start;
+}
+
+.keen-chat-name {
+  color: var(--keen-color-semantic-text-subtle);
+  font-size: var(--keen-font-semantic-size-caption);
+}
+
+.keen-chat-bubble {
+  max-width: min(100%, var(--keen-chat-message-max-width));
+  padding: var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-md);
+  border-radius: var(--keen-chat-message-radius);
+  font-size: var(--keen-font-semantic-size-body);
+  line-height: var(--keen-font-semantic-line-height-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.keen-chat-message-user .keen-chat-bubble {
+  background: var(--keen-chat-message-user-background);
+  color: var(--keen-chat-message-user-text);
+}
+
+.keen-chat-message-assistant .keen-chat-bubble {
+  background: var(--keen-chat-message-assistant-background);
+  color: var(--keen-color-semantic-text-primary);
+}
+
+.keen-chat-message-pending .keen-chat-bubble {
+  display: flex;
+  align-items: center;
+  gap: var(--keen-space-semantic-gap-sm);
+  background: var(--keen-chat-message-assistant-background);
+  color: var(--keen-color-semantic-text-subtle);
+  font-size: var(--keen-font-semantic-size-caption);
+}
+
+.keen-chat-status {
+  color: var(--keen-color-semantic-text-subtle);
+  font-size: var(--keen-font-semantic-size-caption);
+}
+
+.keen-chat-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.keen-chat-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: keen-chat-dot var(--keen-motion-semantic-duration-loop) var(--keen-motion-semantic-easing-linear) infinite;
+}
+
+@keyframes keen-chat-dot {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.keen-chat-error-item {
+  list-style: none;
+}
+
+.keen-chat-error {
+  display: flex;
+  align-items: center;
+  gap: var(--keen-space-semantic-gap-sm);
+  padding: var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-md);
+  background: var(--keen-color-semantic-danger-surface);
+  border: 1px solid var(--keen-color-semantic-danger);
+  border-radius: var(--keen-radius-semantic-control);
+  color: var(--keen-color-semantic-danger);
+  font-size: var(--keen-font-semantic-size-caption);
+}
+
+.keen-chat-error-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.keen-chat-error-title {
+  font-weight: var(--keen-font-semantic-weight-strong);
+}
+
+.keen-chat-error-detail {
+  color: var(--keen-color-semantic-text-primary);
+}
+
+.keen-chat-retry,
+.keen-chat-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--keen-space-semantic-gap-sm);
+  min-height: 32px;
+  padding: 0 var(--keen-space-semantic-inset-sm);
+  background: var(--keen-color-semantic-surface);
+  border: 1px solid var(--keen-color-semantic-border-strong);
+  border-radius: var(--keen-radius-semantic-control);
+  color: var(--keen-color-semantic-text-primary);
+  font-size: var(--keen-font-semantic-size-caption);
+  font-weight: var(--keen-font-semantic-weight-strong);
+  cursor: pointer;
+  transition: background-color var(--keen-motion-semantic-duration-fast) var(--keen-motion-semantic-easing-standard);
+}
+
+.keen-chat-retry:hover,
+.keen-chat-stop:hover {
+  background: var(--keen-color-semantic-surface-raised);
+}
+
+.keen-chat-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--keen-space-semantic-gap-sm);
+  text-align: center;
+  line-height: var(--keen-font-semantic-line-height-body);
+}
+
+.keen-chat-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--keen-color-semantic-surface-raised);
+  color: var(--keen-color-semantic-action);
+}
+
+.keen-chat-empty-title {
+  color: var(--keen-color-semantic-text-primary);
+  font-size: var(--keen-font-semantic-size-title);
+  font-weight: var(--keen-font-semantic-weight-strong);
+}
+
+.keen-chat-empty-body {
+  color: var(--keen-color-semantic-text-subtle);
+  font-size: var(--keen-font-semantic-size-body);
+}
+
+.keen-chat-suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--keen-space-semantic-gap-sm);
+}
+
+.keen-chat-suggestion {
+  padding: var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-md);
+  background: var(--keen-color-semantic-surface-raised);
+  border: 1px solid var(--keen-color-semantic-border);
+  border-radius: var(--keen-radius-semantic-control);
+  color: var(--keen-color-semantic-text-primary);
+  font-size: var(--keen-font-semantic-size-caption);
+  cursor: pointer;
+}
+
+.keen-chat-composer {
+  padding: var(--keen-space-semantic-inset-md);
+  border-top: 1px solid var(--keen-color-semantic-border);
+}
+
+.keen-chat-field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--keen-space-semantic-gap-sm);
+  min-height: var(--keen-chat-composer-height);
+  padding: var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-sm)
+    var(--keen-space-semantic-inset-md);
+  background: var(--keen-color-semantic-surface);
+  border: 1px solid var(--keen-color-semantic-border-strong);
+  border-radius: var(--keen-radius-semantic-control);
+}
+
+.keen-chat-field:focus-within {
+  border-color: var(--keen-color-semantic-focus);
+  box-shadow: 0 0 0 1px var(--keen-color-semantic-focus);
+}
+
+.keen-chat-leading {
+  display: flex;
+  align-self: center;
+}
+
+.keen-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: center;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+  overflow-y: auto;
+  color: var(--keen-color-semantic-text-primary);
+  font-size: var(--keen-font-semantic-size-body);
+  line-height: var(--keen-font-semantic-line-height-body);
+}
+
+.keen-chat-input::placeholder {
+  color: var(--keen-color-semantic-text-subtle);
+}
+
+.keen-chat-send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--keen-radius-semantic-control);
+  background: var(--keen-color-semantic-action);
+  color: var(--keen-color-semantic-text-on-action);
+  cursor: pointer;
+  transition: opacity var(--keen-motion-semantic-duration-fast) var(--keen-motion-semantic-easing-standard);
+}
+
+.keen-chat-send:disabled,
+.keen-chat-send[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.keen-chat-retry[aria-disabled="true"],
+.keen-chat-suggestion[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.keen-chat button:focus-visible {
+  outline: 2px solid var(--keen-color-semantic-focus);
+  outline-offset: 2px;
+}
+
+.keen-chat-limit {
+  display: flex;
+  align-items: center;
+  gap: var(--keen-space-semantic-gap-sm);
+  min-height: var(--keen-chat-composer-height);
+  padding: var(--keen-space-semantic-inset-sm) var(--keen-space-semantic-inset-md);
+  background: var(--keen-color-semantic-surface-raised);
+  border: 1px solid var(--keen-color-semantic-border);
+  border-radius: var(--keen-radius-semantic-control);
+  color: var(--keen-color-semantic-text-subtle);
+  font-size: var(--keen-font-semantic-size-caption);
+}
+
+.keen-chat-limit:focus-visible {
+  outline: 2px solid var(--keen-color-semantic-focus);
+  outline-offset: 2px;
+}
+
+.keen-chat-limit-title {
+  color: var(--keen-color-semantic-text-primary);
+  font-weight: var(--keen-font-semantic-weight-strong);
+}
