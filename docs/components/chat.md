@@ -2,7 +2,7 @@
 
 > Generated from [`chat.json`](chat.json) by `node docs/components/contract.mjs render`. The Component Contract `chat.json` is authoritative: if this guide and the contract ever disagree, the contract wins. Edit the contract and regenerate; `node docs/components/contract.mjs check` fails while they differ.
 
-**Status:** proposed · contract 0.2.0
+**Status:** proposed · contract 0.3.0
 
 A provider-agnostic AI chat panel. Keen renders the conversation, streams the assistant reply, and owns keyboard, focus, and screen-reader behavior. The host connects its AI provider through an adapter and keeps the conversation.
 
@@ -58,6 +58,7 @@ A provider-agnostic AI chat panel. Keen renders the conversation, streams the as
 | `log` | `div > ol` |  | Scrollable conversation. One li per message, notice, or pending reply. |
 | `message-user` | `li` | `bubble` | User text in an end-aligned bubble. |
 | `message-assistant` | `li` | `bubble`, `status` | Assistant text in a start-aligned bubble, plus a status line when stopped. |
+| `message-name` (not drawn) | `span` |  | The visible name line above a message, shown only with showNames: the speaker name, then the detail. Not drawn yet; the design adds it in the next piece. |
 | `message-pending` | `li` | `bubble` | Thinking indicator shown while loading. |
 | `error-notice` | `li > div[role=alert]` | `title`, `detail`, `retry` | Error title, detail, and the Retry button. |
 | `empty` (slot) | `div` | `icon`, `title`, `body`, `suggestions` | Default icon, title, and body, or the empty slot. |
@@ -67,6 +68,10 @@ A provider-agnostic AI chat panel. Keen renders the conversation, streams the as
 | `send` | `button[type=submit]` |  | Icon button. Disabled while the input is empty; aria-disabled while offline. |
 | `stop` | `button[type=button]` |  | Replaces Send while loading or streaming. |
 | `rate-limit-notice` | `div[role=status]` | `title` | Icon, title, and the countdown or fallback detail. Replaces the input and Send while rate limited; the composer keeps its padding and divider. |
+| `notice` (slot) (not drawn) | `div` |  | Host strip between the log and the composer. Keen draws nothing here; the host styles what it passes. |
+| `content` (slot) (not drawn) | `div` |  | Host content inside a message bubble, replacing the plain text. Keen draws nothing here; the host styles what it passes. |
+| `actions` (slot) (not drawn) | `div` |  | Host row under a finished assistant message. Keen draws nothing here; the host styles what it passes. |
+| `leading` (slot) (not drawn) | `div` |  | Host control before the input, inside the field. Keen draws nothing here; the host styles what it passes. |
 | `live-region` (not drawn) | `div[aria-live=polite]` |  | Visually hidden. Carries loading, streaming, stopped, back-online, and limit-lifted announcements. |
 
 Each layer that draws a part carries `{ "type": "keen-part", "component", "part", "element" }` metadata in the design, so the link survives a renamed layer.
@@ -75,7 +80,9 @@ Each layer that draws a part carries `{ "type": "keen-part", "component", "part"
 
 ```ts
 type ChatRole = "user" | "assistant";
-interface ChatMessage { id: string; role: ChatRole; content: string; status?: "complete" | "stopped" | "error"; }
+interface ChatMessage { id: string; role: ChatRole; content: string; status?: "complete" | "stopped" | "error"; detail?: string; }
+interface ChatErrorDescription { title: string; detail?: string; }
+interface ChatHandle { send(text: string, detail?: string): boolean; append(message: Omit<ChatMessage, "id"> & { id?: string }): void; setDraft(text: string): void; focus(): void; }
 interface ChatRequest { messages: readonly ChatMessage[]; }
 interface ChatAdapter { send(request: ChatRequest, signal: AbortSignal): AsyncIterable<string>; }
 interface ChatRateLimit { retryAt?: Date; }
@@ -91,8 +98,16 @@ interface ChatRateLimit { retryAt?: Date; }
 | `suggestions` | `readonly string[]` | `[]` | Prompts shown in the empty state. Activating one sends its text. |
 | `online` | `boolean` | `true` | Host connectivity signal, for example from navigator.onLine and the online and offline events. While false, the chat is offline. |
 | `rateLimit` | `ChatRateLimit \| null` | `null` | Set by the host when its server reports a limit. While a limit applies, the chat is rate limited. retryAt is when sending is allowed again and enables the countdown. |
+| `describeError` | `(error: unknown) => ChatErrorDescription` |  | Names the cause in the error notice. Called with the adapter error when the notice renders; its title and detail replace labels.errorTitle and labels.errorDetail (or the interrupted pair after error-mid-stream). Default: those labels. |
+| `showNames` | `boolean` | `false` | Shows a visible name line above each message: labels.userName or labels.assistantName, then message.detail after a middle dot ("You · voice"). Off by default, so the speaker name stays visually hidden. |
+| `disabled` | `boolean` | `false` | The host turns the chat off, for example while a conversation ends. The input, Send, Retry, and suggestions get aria-disabled and do not send; Stop still works; the draft is kept. |
+| `ref` | `Ref<ChatHandle>` |  | Handle for a host that drives the chat. send(text, detail?) sends as the user and returns false, doing nothing, while a reply is running or offline, a rate limit, or disabled applies. append(message) adds a message to the log without calling the adapter. setDraft(text) sets the input. focus() focuses the input; Keen never focuses it on its own. |
 | `header` | `ReactNode` |  | Slot. Replaces the default header content. The region keeps labels.title as its name. |
 | `empty` | `ReactNode` |  | Slot. Replaces the default empty-state icon, title, and body. Suggestions still render below it. |
+| `notice` | `ReactNode` |  | Slot. A strip between the log and the composer for host status, such as a plan note or a missing-key warning. Nothing renders when it is empty. |
+| `content` | `(message: ChatMessage) => ReactNode` |  | Slot. Renders a message's text inside its bubble, for links or a sources list. Default: the plain text. Announcements still read message.content. |
+| `actions` | `(message: ChatMessage) => ReactNode` |  | Slot. A row under each finished assistant message, such as Copy answer. Not shown while the message is loading or streaming, or for stopped or error messages. |
+| `leading` | `ReactNode` |  | Slot. One control before the input, inside the field, such as a mic button. |
 
 Default labels (`api.labels`):
 
@@ -125,6 +140,10 @@ Default labels (`api.labels`):
 | `backOnline` | Back online. |
 
 - Submitting trims the input, appends a user message, clears the input, and calls adapter.send with the conversation.
+- describeError runs when an error notice renders, and its result is not kept in messages. If it throws, the default labels are used.
+- With showNames, the visible name line replaces the visually hidden speaker name, so screen readers hear the name once.
+- ref.send trims the text like a submit and sets message.detail on the user message. ref.append calls onMessagesChange and starts no request, so a host can add a turn that arrived another way.
+- disabled changes nothing in the log or the state. It combines with offline and a rate limit: any one of them stops sending. Going disabled or enabled never moves focus.
 - Stop aborts the signal and ignores any later chunks; an abort rejection after Stop is not an error.
 - Stopping before any text keeps no assistant bubble; the stopped status line still shows.
 - Retry after error-mid-stream removes the partial assistant message before resending.
@@ -140,9 +159,9 @@ Default labels (`api.labels`):
 
 - **Component tokens:** `chat.composer-height`, `chat.message-gap`, `chat.message-max-width`, `chat.message-radius`, `chat.message-user-background`, `chat.message-user-text`, `chat.message-assistant-background`
 - **Variants:** none
-- **Slots:** `header`, `empty`
+- **Slots:** `header`, `empty`, `notice`, `content`, `actions`, `leading`
 
-With semantic tokens, these are the only supported customization surface. Chat has no variants in 0.2.0. It forwards no className or style to its internals, and internal selectors are not stable. A need these cannot meet becomes a reviewed Keen change.
+With semantic tokens, these are the only supported customization surface. Chat has no variants in 0.3.0. It forwards no className or style to its internals, and internal selectors are not stable. A need these cannot meet becomes a reviewed Keen change.
 
 ## Tokens
 
@@ -165,13 +184,13 @@ Every token the bindings use. Values and descriptions come from `.keen/baselines
 | `space.semantic.gap-sm` | dimension | `8px` | same | Gap between items in a row or a short stack. |
 | `font.semantic.size-caption` | dimension | `13px` | same | Status lines, notices, chips, and button labels. |
 | `chat.message-gap` | dimension | `16px` | same | Vertical gap between items in the message log. |
+| `color.semantic.text-subtle` | color | `#475467` | `#A3ABB8` | Secondary text: placeholders, status, empty body. Still meets 4.5:1 on surface and surface-raised. |
 | `chat.message-user-background` | color | → `color.semantic.action` | → `color.semantic.action` | User bubble fill. Override with chat.message-user-text to keep 4.5:1. |
 | `chat.message-user-text` | color | → `color.semantic.text-on-action` | → `color.semantic.text-on-action` | User bubble text. |
 | `chat.message-radius` | dimension | `16px` | same | Corner radius of message bubbles. |
 | `chat.message-max-width` | dimension | `320px` | same | Maximum bubble width. Bubbles never exceed the log width. |
 | `font.semantic.size-body` | dimension | `15px` | same | Message and input text size. |
 | `chat.message-assistant-background` | color | → `color.semantic.surface-raised` | → `color.semantic.surface-raised` | Assistant and pending bubble fill. Pairs with text-primary. |
-| `color.semantic.text-subtle` | color | `#475467` | `#A3ABB8` | Secondary text: placeholders, status, empty body. Still meets 4.5:1 on surface and surface-raised. |
 | `color.semantic.danger-surface` | color | `#FEF3F2` | `#2B1717` | Background of error notices. |
 | `color.semantic.danger` | color | `#B42318` | `#FF9C94` | Error text, icons, and outlines. Meets 4.5:1 on danger-surface. |
 | `radius.semantic.control` | dimension | `8px` | same | Corner radius of inputs, buttons, chips, and notices. |
@@ -209,6 +228,8 @@ Properties are CSS properties; `divider-color` is a one-sided border. A binding 
 | `offline-banner` | `detail` | color |  | `color.semantic.text-primary` | drawn |
 | `log` |  | padding |  | `space.semantic.inset-md` | drawn |
 | `log` |  | gap |  | `chat.message-gap` | drawn |
+| `message-name` |  | color |  | `color.semantic.text-subtle` | not drawn |
+| `message-name` |  | font-size |  | `font.semantic.size-caption` | not drawn |
 | `message-user` | `bubble` | background |  | `chat.message-user-background` | drawn |
 | `message-user` | `bubble` | color |  | `chat.message-user-text` | drawn |
 | `message-user` | `bubble` | radius |  | `chat.message-radius` | drawn |
@@ -344,15 +365,15 @@ Properties are CSS properties; `divider-color` is a one-sided border. A binding 
 | Enter | input, loading or streaming | Does nothing; the draft stays. |
 | Enter | input, offline | Does nothing; the draft stays. |
 | Escape | input or Stop, loading or streaming | Stops generation. |
-| Enter or Space | Stop, Retry, Send, suggestion | Activates the button. Does nothing while it is aria-disabled by offline or a rate limit. |
-| Tab | anywhere | Follows DOM order: header content, log, Retry, suggestions, input, Send or Stop. |
+| Enter or Space | Stop, Retry, Send, suggestion | Activates the button. Does nothing while it is aria-disabled by offline, a rate limit, or disabled. |
+| Tab | anywhere | Follows DOM order: header content, log, actions and Retry, suggestions, notice content, leading content, input, Send or Stop. |
 
 ## Focus
 
 - After a send from the input, Send, or a suggestion, focus is in the input.
 - When Stop or Retry disappears while focused, focus moves to the input.
 - When the rate-limit notice replaces the input while focus is in the composer, focus moves to the notice (tabindex -1). When the input returns and focus is still on the notice, focus moves to the input.
-- Controls disabled by offline or a rate limit use aria-disabled, not disabled, so they keep focus and stay in the tab order. Going offline or back online never moves focus.
+- Controls disabled by offline, a rate limit, or disabled use aria-disabled, not disabled, so they keep focus and stay in the tab order. Going offline or back online never moves focus.
 - Focus is never moved otherwise: streaming, completion, and errors do not steal focus.
 - The log is focusable (tabindex 0) so keyboard users can scroll it.
 - The input field shows a 2px color.semantic.focus ring while the input has focus; buttons show the same ring on focus-visible.

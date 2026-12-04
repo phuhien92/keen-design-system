@@ -1,7 +1,7 @@
 {
   "$schema": "./component-contract.schema.json",
   "component": "Chat",
-  "contractVersion": "0.2.0",
+  "contractVersion": "0.3.0",
   "status": "proposed",
   "summary": "A provider-agnostic AI chat panel. Keen renders the conversation, streams the assistant reply, and owns keyboard, focus, and screen-reader behavior. The host connects its AI provider through an adapter and keeps the conversation.",
   "design": {
@@ -44,6 +44,7 @@
     { "part": "log", "element": "div > ol", "description": "Scrollable conversation. One li per message, notice, or pending reply." },
     { "part": "message-user", "element": "li", "description": "User text in an end-aligned bubble.", "elements": [{ "name": "bubble", "description": "The bubble that holds the message text." }] },
     { "part": "message-assistant", "element": "li", "description": "Assistant text in a start-aligned bubble, plus a status line when stopped.", "elements": [{ "name": "bubble", "description": "The bubble that holds the reply text." }, { "name": "status", "description": "The stopped or error status line below the bubble." }] },
+    { "part": "message-name", "element": "span", "drawn": false, "description": "The visible name line above a message, shown only with showNames: the speaker name, then the detail. Not drawn yet; the design adds it in the next piece." },
     { "part": "message-pending", "element": "li", "description": "Thinking indicator shown while loading.", "elements": [{ "name": "bubble", "description": "The bubble that holds the thinking dots and label." }] },
     { "part": "error-notice", "element": "li > div[role=alert]", "description": "Error title, detail, and the Retry button.", "elements": [{ "name": "title", "description": "The error title." }, { "name": "detail", "description": "The error detail text." }, { "name": "retry", "description": "The Retry button." }] },
     { "part": "empty", "element": "div", "slot": true, "description": "Default icon, title, and body, or the empty slot.", "elements": [{ "name": "icon", "description": "The decorative icon tile." }, { "name": "title", "description": "labels.emptyTitle." }, { "name": "body", "description": "labels.emptyBody." }, { "name": "suggestions", "description": "The row of suggestion buttons." }] },
@@ -53,12 +54,18 @@
     { "part": "send", "element": "button[type=submit]", "description": "Icon button. Disabled while the input is empty; aria-disabled while offline." },
     { "part": "stop", "element": "button[type=button]", "description": "Replaces Send while loading or streaming." },
     { "part": "rate-limit-notice", "element": "div[role=status]", "description": "Icon, title, and the countdown or fallback detail. Replaces the input and Send while rate limited; the composer keeps its padding and divider.", "elements": [{ "name": "title", "description": "The rate-limit title." }] },
+    { "part": "notice", "element": "div", "slot": true, "drawn": false, "description": "Host strip between the log and the composer. Keen draws nothing here; the host styles what it passes." },
+    { "part": "content", "element": "div", "slot": true, "drawn": false, "description": "Host content inside a message bubble, replacing the plain text. Keen draws nothing here; the host styles what it passes." },
+    { "part": "actions", "element": "div", "slot": true, "drawn": false, "description": "Host row under a finished assistant message. Keen draws nothing here; the host styles what it passes." },
+    { "part": "leading", "element": "div", "slot": true, "drawn": false, "description": "Host control before the input, inside the field. Keen draws nothing here; the host styles what it passes." },
     { "part": "live-region", "element": "div[aria-live=polite]", "drawn": false, "description": "Visually hidden. Carries loading, streaming, stopped, back-online, and limit-lifted announcements." }
   ],
   "api": {
     "types": [
       "type ChatRole = \"user\" | \"assistant\";",
-      "interface ChatMessage { id: string; role: ChatRole; content: string; status?: \"complete\" | \"stopped\" | \"error\"; }",
+      "interface ChatMessage { id: string; role: ChatRole; content: string; status?: \"complete\" | \"stopped\" | \"error\"; detail?: string; }",
+      "interface ChatErrorDescription { title: string; detail?: string; }",
+      "interface ChatHandle { send(text: string, detail?: string): boolean; append(message: Omit<ChatMessage, \"id\"> & { id?: string }): void; setDraft(text: string): void; focus(): void; }",
       "interface ChatRequest { messages: readonly ChatMessage[]; }",
       "interface ChatAdapter { send(request: ChatRequest, signal: AbortSignal): AsyncIterable<string>; }",
       "interface ChatRateLimit { retryAt?: Date; }"
@@ -72,8 +79,16 @@
       { "name": "suggestions", "type": "readonly string[]", "default": "[]", "description": "Prompts shown in the empty state. Activating one sends its text." },
       { "name": "online", "type": "boolean", "default": "true", "description": "Host connectivity signal, for example from navigator.onLine and the online and offline events. While false, the chat is offline." },
       { "name": "rateLimit", "type": "ChatRateLimit | null", "default": "null", "description": "Set by the host when its server reports a limit. While a limit applies, the chat is rate limited. retryAt is when sending is allowed again and enables the countdown." },
+      { "name": "describeError", "type": "(error: unknown) => ChatErrorDescription", "description": "Names the cause in the error notice. Called with the adapter error when the notice renders; its title and detail replace labels.errorTitle and labels.errorDetail (or the interrupted pair after error-mid-stream). Default: those labels." },
+      { "name": "showNames", "type": "boolean", "default": "false", "description": "Shows a visible name line above each message: labels.userName or labels.assistantName, then message.detail after a middle dot (\"You · voice\"). Off by default, so the speaker name stays visually hidden." },
+      { "name": "disabled", "type": "boolean", "default": "false", "description": "The host turns the chat off, for example while a conversation ends. The input, Send, Retry, and suggestions get aria-disabled and do not send; Stop still works; the draft is kept." },
+      { "name": "ref", "type": "Ref<ChatHandle>", "description": "Handle for a host that drives the chat. send(text, detail?) sends as the user and returns false, doing nothing, while a reply is running or offline, a rate limit, or disabled applies. append(message) adds a message to the log without calling the adapter. setDraft(text) sets the input. focus() focuses the input; Keen never focuses it on its own." },
       { "name": "header", "type": "ReactNode", "description": "Slot. Replaces the default header content. The region keeps labels.title as its name." },
-      { "name": "empty", "type": "ReactNode", "description": "Slot. Replaces the default empty-state icon, title, and body. Suggestions still render below it." }
+      { "name": "empty", "type": "ReactNode", "description": "Slot. Replaces the default empty-state icon, title, and body. Suggestions still render below it." },
+      { "name": "notice", "type": "ReactNode", "description": "Slot. A strip between the log and the composer for host status, such as a plan note or a missing-key warning. Nothing renders when it is empty." },
+      { "name": "content", "type": "(message: ChatMessage) => ReactNode", "description": "Slot. Renders a message's text inside its bubble, for links or a sources list. Default: the plain text. Announcements still read message.content." },
+      { "name": "actions", "type": "(message: ChatMessage) => ReactNode", "description": "Slot. A row under each finished assistant message, such as Copy answer. Not shown while the message is loading or streaming, or for stopped or error messages." },
+      { "name": "leading", "type": "ReactNode", "description": "Slot. One control before the input, inside the field, such as a mic button." }
     ],
     "labels": {
       "title": "Assistant",
@@ -104,6 +119,10 @@
     },
     "behavior": [
       "Submitting trims the input, appends a user message, clears the input, and calls adapter.send with the conversation.",
+      "describeError runs when an error notice renders, and its result is not kept in messages. If it throws, the default labels are used.",
+      "With showNames, the visible name line replaces the visually hidden speaker name, so screen readers hear the name once.",
+      "ref.send trims the text like a submit and sets message.detail on the user message. ref.append calls onMessagesChange and starts no request, so a host can add a turn that arrived another way.",
+      "disabled changes nothing in the log or the state. It combines with offline and a rate limit: any one of them stops sending. Going disabled or enabled never moves focus.",
       "Stop aborts the signal and ignores any later chunks; an abort rejection after Stop is not an error.",
       "Stopping before any text keeps no assistant bubble; the stopped status line still shows.",
       "Retry after error-mid-stream removes the partial assistant message before resending.",
@@ -119,8 +138,8 @@
   "overrides": {
     "componentTokens": ["chat.composer-height", "chat.message-gap", "chat.message-max-width", "chat.message-radius", "chat.message-user-background", "chat.message-user-text", "chat.message-assistant-background"],
     "variants": [],
-    "slots": ["header", "empty"],
-    "note": "With semantic tokens, these are the only supported customization surface. Chat has no variants in 0.2.0. It forwards no className or style to its internals, and internal selectors are not stable. A need these cannot meet becomes a reviewed Keen change."
+    "slots": ["header", "empty", "notice", "content", "actions", "leading"],
+    "note": "With semantic tokens, these are the only supported customization surface. Chat has no variants in 0.3.0. It forwards no className or style to its internals, and internal selectors are not stable. A need these cannot meet becomes a reviewed Keen change."
   },
   "bindings": [
     { "part": "root", "property": "background", "token": "color.semantic.surface" },
@@ -144,6 +163,8 @@
     { "part": "offline-banner", "element": "detail", "property": "color", "token": "color.semantic.text-primary" },
     { "part": "log", "property": "padding", "token": "space.semantic.inset-md" },
     { "part": "log", "property": "gap", "token": "chat.message-gap" },
+    { "part": "message-name", "property": "color", "token": "color.semantic.text-subtle", "drawn": false },
+    { "part": "message-name", "property": "font-size", "token": "font.semantic.size-caption", "drawn": false },
     { "part": "message-user", "element": "bubble", "property": "background", "token": "chat.message-user-background" },
     { "part": "message-user", "element": "bubble", "property": "color", "token": "chat.message-user-text" },
     { "part": "message-user", "element": "bubble", "property": "radius", "token": "chat.message-radius" },
@@ -272,14 +293,14 @@
     { "keys": "Enter", "where": "input, loading or streaming", "action": "Does nothing; the draft stays." },
     { "keys": "Enter", "where": "input, offline", "action": "Does nothing; the draft stays." },
     { "keys": "Escape", "where": "input or Stop, loading or streaming", "action": "Stops generation." },
-    { "keys": "Enter or Space", "where": "Stop, Retry, Send, suggestion", "action": "Activates the button. Does nothing while it is aria-disabled by offline or a rate limit." },
-    { "keys": "Tab", "where": "anywhere", "action": "Follows DOM order: header content, log, Retry, suggestions, input, Send or Stop." }
+    { "keys": "Enter or Space", "where": "Stop, Retry, Send, suggestion", "action": "Activates the button. Does nothing while it is aria-disabled by offline, a rate limit, or disabled." },
+    { "keys": "Tab", "where": "anywhere", "action": "Follows DOM order: header content, log, actions and Retry, suggestions, notice content, leading content, input, Send or Stop." }
   ],
   "focus": [
     "After a send from the input, Send, or a suggestion, focus is in the input.",
     "When Stop or Retry disappears while focused, focus moves to the input.",
     "When the rate-limit notice replaces the input while focus is in the composer, focus moves to the notice (tabindex -1). When the input returns and focus is still on the notice, focus moves to the input.",
-    "Controls disabled by offline or a rate limit use aria-disabled, not disabled, so they keep focus and stay in the tab order. Going offline or back online never moves focus.",
+    "Controls disabled by offline, a rate limit, or disabled use aria-disabled, not disabled, so they keep focus and stay in the tab order. Going offline or back online never moves focus.",
     "Focus is never moved otherwise: streaming, completion, and errors do not steal focus.",
     "The log is focusable (tabindex 0) so keyboard users can scroll it.",
     "The input field shows a 2px color.semantic.focus ring while the input has focus; buttons show the same ring on focus-visible.",
