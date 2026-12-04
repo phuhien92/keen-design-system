@@ -436,7 +436,59 @@ describe("host callbacks", () => {
     expect(chat.getSnapshot().state).toBe("error-mid-stream");
     expect(onError).toHaveBeenCalledWith(boom);
     expect(script.requests).toHaveLength(1);
+    expect(diagnostics.length).toBeGreaterThan(0);
     expect(diagnostics.every((e) => (e as Error).message === "subscriber bug")).toBe(true);
+  });
+
+  it("calls the other subscribers when one throws", () => {
+    const chat = createChatController({ adapter: scripted().adapter, onDiagnostic: () => {} });
+    const later = vi.fn();
+    chat.subscribe(() => {
+      throw new Error("first");
+    });
+    chat.subscribe(later);
+    chat.setDraft("x");
+    expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds a send started inside a notification until its own start notifications, so a Stop there prevents the call", () => {
+    const script = scripted();
+    let chat!: ReturnType<typeof createChatController>;
+    chat = createChatController({
+      adapter: script.adapter,
+      onMessagesChange: (m) => {
+        if (m.at(-1)?.content === "second") chat.stop();
+      },
+    });
+    let nested = false;
+    chat.subscribe(() => {
+      if (chat.getSnapshot().state === "stopped" && !nested) {
+        nested = true;
+        chat.send("second");
+      }
+    });
+    chat.send("first");
+    chat.stop();
+    expect(script.requests.map((r) => r.messages.at(-1)?.content)).toEqual(["first"]);
+    expect(chat.getSnapshot().state).toBe("stopped");
+    expect(chat.getSnapshot().messages.map((m) => m.content)).toEqual(["first", "second"]);
+  });
+
+  it("is final after dispose, even if an abort listener restarts a limit or sends", () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    const script = scripted();
+    const chat = createChatController({ adapter: script.adapter });
+    const listener = vi.fn();
+    chat.send("x");
+    script.signals[0]?.addEventListener("abort", () => {
+      chat.configure({ rateLimit: { retryAt: new Date("2026-01-01T10:10:00Z") } });
+      chat.send("again");
+    });
+    chat.subscribe(listener);
+    chat.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+    expect(script.requests).toHaveLength(1);
   });
 
   it("reports each committed change in order even when a subscriber stops on the first chunk", async () => {
@@ -482,6 +534,11 @@ describe("host callbacks", () => {
     chat.send("host text");
     chat.submitDraft();
     expect(chat.getSnapshot().draft).toBe("mine");
+
+    const open = createChatController({ adapter: scripted().adapter });
+    open.setDraft("mine");
+    expect(open.send("host text")).toBe(true);
+    expect(open.getSnapshot().draft).toBe("mine");
   });
 });
 
@@ -537,7 +594,7 @@ describe("rate limit clock stays consistent", () => {
     vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
     const chat = createChatController({
       adapter: scripted().adapter,
-      rateLimit: { retryAt: new Date("2026-01-01T10:00:01Z") },
+      rateLimit: { retryAt: new Date("2026-01-01T10:00:03Z") },
     });
     const remaining: (number | null)[] = [];
     chat.subscribe(() => {
@@ -545,6 +602,8 @@ describe("rate limit clock stays consistent", () => {
       if (s.rateLimited) remaining.push(s.remainingMs);
     });
     vi.advanceTimersByTime(1500);
+    expect(remaining).toEqual([2000]);
+    vi.advanceTimersByTime(2000);
     expect(remaining.every((ms) => ms !== null && ms > 0)).toBe(true);
     expect(chat.getSnapshot().rateLimited).toBe(false);
 
@@ -554,6 +613,16 @@ describe("rate limit clock stays consistent", () => {
 
     chat.configure({ rateLimit: { retryAt: new Date("2026-01-01T09:30:00Z") } });
     expect(chat.getSnapshot().rateLimited).toBe(true);
+  });
+});
+
+describe("an invalid deadline", () => {
+  it("gates sending with no countdown and arms no timer", () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    const chat = createChatController({ adapter: scripted().adapter, rateLimit: { retryAt: new Date("nope") } });
+    expect(chat.getSnapshot()).toMatchObject({ rateLimited: true, remainingMs: null, state: "rate-limited" });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(chat.send("Hello")).toBe(false);
   });
 });
 

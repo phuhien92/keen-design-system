@@ -76,6 +76,12 @@ interface Run {
   assistantId?: string;
 }
 
+// A retryAt that is not a valid time counts as no retryAt: the limit gates sending and has no countdown.
+function deadline(limit: ChatRateLimit): number | null {
+  const at = limit.retryAt?.getTime();
+  return at === undefined || !Number.isFinite(at) ? null : at;
+}
+
 export function createChatController(initial: ChatControllerOptions): ChatController {
   let options = { ...initial };
   let messages: readonly ChatMessage[] = initial.initialMessages ?? [];
@@ -86,6 +92,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   let announcements: readonly Announcement[] = [];
   let announced = 0;
   let run: Run | null = null;
+  let disposed = false;
   let wasLimited = false;
   // A limit that reached its retryAt stays lifted until the host passes a new one, even if the clock moves back.
   let expiredLimit: ChatRateLimit | undefined;
@@ -133,7 +140,8 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   function limitAt(now: number): boolean {
     const limit = options.rateLimit;
     if (!limit || limit === expiredLimit) return false;
-    if (limit.retryAt !== undefined && limit.retryAt.getTime() <= now) {
+    const at = deadline(limit);
+    if (at !== null && at <= now) {
       expiredLimit = limit;
       return false;
     }
@@ -145,7 +153,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   }
 
   function build(now: number, limited: boolean): ChatSnapshot {
-    const retryAt = options.rateLimit?.retryAt;
+    const at = options.rateLimit ? deadline(options.rateLimit) : null;
     let state: ChatState;
     if (running()) state = phase;
     else if (limited) state = "rate-limited";
@@ -161,7 +169,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
       online: online(),
       rateLimited: limited,
       noticeShown: limited && !running(),
-      remainingMs: limited && retryAt ? retryAt.getTime() - now : null,
+      remainingMs: limited && at !== null ? at - now : null,
       disabled: disabled(),
       sendBlocked: !online() || limited || disabled(),
       showsStop: running(),
@@ -174,19 +182,20 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   // fires at most a second ahead and commits again, which refreshes the countdown and keeps any delay far below the
   // runtime's timer ceiling.
   function commit(...host: (() => void)[]) {
+    if (disposed) return;
     const now = Date.now();
     const limited = limitAt(now);
     if (wasLimited && !limited) say(labels().rateLimitLifted);
     wasLimited = limited;
     clearTimeout(timer);
-    const retryAt = options.rateLimit?.retryAt;
-    if (limited && retryAt) {
+    const at = options.rateLimit ? deadline(options.rateLimit) : null;
+    if (limited && at !== null) {
       timer = setTimeout(
         () => {
           commit();
           drain();
         },
-        Math.min(1000, retryAt.getTime() - now + 1),
+        Math.min(1000, at - now + 1),
       );
     }
     snapshot = build(now, limited);
@@ -215,7 +224,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   }
 
   function canSend(): boolean {
-    return !running() && online() && !limitAt(Date.now()) && !disabled();
+    return !disposed && !running() && online() && !limitAt(Date.now()) && !disabled();
   }
 
   function assistantText(current: Run): string {
@@ -234,8 +243,13 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
     failed = undefined;
     say(labels().thinking);
     commit(...host);
-    drain();
     return current;
+  }
+
+  // Queued after the start's own notifications, so a Stop made in them wins; execute rechecks the run.
+  function start(current: Run) {
+    queue.push(() => void execute(current));
+    drain();
   }
 
   async function execute(current: Run) {
@@ -284,8 +298,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
     const message: ChatMessage = { id: newId(), role: "user", content, ...(detail === undefined ? {} : { detail }) };
     messages = [...messages, message];
     if (fromDraft) draft = "";
-    const current = begin(messages, notifyMessages());
-    void execute(current);
+    start(begin(messages, notifyMessages()));
     return true;
   }
 
@@ -319,8 +332,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
       const { request, partialId } = failed;
       const dropped = partialId !== undefined;
       if (dropped) messages = messages.filter((m) => m.id !== partialId);
-      const current = begin(request, ...(dropped ? [notifyMessages()] : []));
-      void execute(current);
+      start(begin(request, ...(dropped ? [notifyMessages()] : [])));
       return true;
     },
     acknowledgeAnnouncements(throughId) {
@@ -343,6 +355,7 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
       drain();
     },
     dispose() {
+      disposed = true;
       const stopping = run;
       run = null;
       clearTimeout(timer);
