@@ -23,12 +23,16 @@ export interface ChatSnapshot {
   error: unknown;
   online: boolean;
   rateLimited: boolean;
+  /** True while the rate-limit notice replaces the input: a limit applies and no reply is running. */
+  noticeShown: boolean;
+  /** Time left until retryAt, refreshed about every second while the limit applies; null without a retryAt. */
+  remainingMs: number | null;
   disabled: boolean;
   /** True when the controls that send are inert: offline, rate limited, or disabled. */
   sendBlocked: boolean;
   showsStop: boolean;
   showsRetry: boolean;
-  /** Append-only; the view says each new entry once. */
+  /** Not yet said. The view says each entry once, then passes its id to acknowledgeAnnouncements. */
   announcements: readonly Announcement[];
 }
 
@@ -53,6 +57,8 @@ export interface ChatController {
   setDraft(text: string): void;
   stop(): void;
   retry(): boolean;
+  /** Drops the announcements the view has said, through the given id. */
+  acknowledgeAnnouncements(throughId: number): void;
   /** Adds a message to the log without calling the adapter. */
   append(message: Omit<ChatMessage, "id"> & { id?: string }): void;
   /** Takes new props: callbacks, adapter, labels, and the host signals. */
@@ -60,7 +66,25 @@ export interface ChatController {
   dispose(): void;
 }
 
-const isAbort = (error: unknown) => error instanceof Error && error.name === "AbortError";
+// A host callback that throws must not undo or skip a transition that is already committed, nor count as an adapter
+// failure. The error surfaces on its own tick instead.
+function host(call: (() => void) | undefined) {
+  try {
+    call?.();
+  } catch (thrown) {
+    queueMicrotask(() => {
+      throw thrown;
+    });
+  }
+}
+
+// One reply in flight. `request` is what the adapter was given, kept so Retry resends exactly it.
+interface Run {
+  abort: AbortController;
+  announcer: Announcer;
+  request: readonly ChatMessage[];
+  assistantId?: string;
+}
 
 export function createChatController(initial: ChatControllerOptions): ChatController {
   let options = { ...initial };
@@ -68,8 +92,10 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   let phase: ChatPhase = "idle";
   let draft = "";
   let error: unknown;
+  let failed: { request: readonly ChatMessage[]; partialId?: string } | undefined;
   let announcements: readonly Announcement[] = [];
-  let run: { abort: AbortController; announcer: Announcer; assistantId?: string } | null = null;
+  let announced = 0;
+  let run: Run | null = null;
   let wasLimited = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let nextId = 0;
@@ -79,22 +105,25 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
   const labels = (): ChatLabels => ({ ...defaultLabels, ...options.labels });
   const online = () => options.online ?? true;
   const disabled = () => options.disabled ?? false;
-
-  function limitApplies(): boolean {
-    const limit = options.rateLimit;
-    if (!limit) return false;
-    return limit.retryAt === undefined || limit.retryAt.getTime() > Date.now();
-  }
-
   const running = () => phase === "loading" || phase === "streaming";
 
+  function remaining(): number | null {
+    const retryAt = options.rateLimit?.retryAt;
+    return retryAt ? retryAt.getTime() - Date.now() : null;
+  }
+
+  function limitApplies(): boolean {
+    if (!options.rateLimit) return false;
+    const left = remaining();
+    return left === null || left > 0;
+  }
+
   function say(text: string | null) {
-    if (text) announcements = [...announcements, { id: announcements.length + 1, text }];
+    if (text) announcements = [...announcements, { id: ++announced, text }];
   }
 
   function build(): ChatSnapshot {
     const rateLimited = limitApplies();
-    const sendBlocked = !online() || rateLimited || disabled();
     let state: ChatState;
     if (running()) state = phase;
     else if (rateLimited) state = "rate-limited";
@@ -109,29 +138,28 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
       error,
       online: online(),
       rateLimited,
+      noticeShown: rateLimited && !running(),
+      remainingMs: rateLimited ? remaining() : null,
       disabled: disabled(),
-      sendBlocked,
+      sendBlocked: !online() || rateLimited || disabled(),
       showsStop: running(),
       showsRetry: phase === "error" || phase === "error-mid-stream",
       announcements,
     };
   }
 
-  // Every change goes through here: it keeps the limit's lift announcement and its timer in step with the clock.
+  // Every change goes through here, so the limit's lift announcement and its clock stay in step. The timer fires at
+  // most a second ahead and publishes again, which both refreshes the countdown and keeps any delay far below the
+  // runtime's timer ceiling.
   function publish() {
     const limited = limitApplies();
     if (wasLimited && !limited) say(labels().rateLimitLifted);
     wasLimited = limited;
     clearTimeout(timer);
-    const retryAt = options.rateLimit?.retryAt;
-    if (limited && retryAt) timer = setTimeout(publish, Math.max(retryAt.getTime() - Date.now(), 0) + 1);
+    const left = remaining();
+    if (limited && left !== null) timer = setTimeout(publish, Math.min(1000, left + 1));
     snapshot = build();
     for (const listener of listeners) listener();
-  }
-
-  function setMessages(next: readonly ChatMessage[]) {
-    messages = next;
-    options.onMessagesChange?.(messages);
   }
 
   function newId(): string {
@@ -145,61 +173,75 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
     return !running() && online() && !limitApplies() && !disabled();
   }
 
-  function patchAssistant(patch: Partial<ChatMessage>) {
-    const id = run?.assistantId;
-    if (id) messages = messages.map((m) => (m.id === id ? { ...m, ...patch } : m));
+  function assistantText(current: Run): string {
+    return messages.find((m) => m.id === current.assistantId)?.content ?? "";
   }
 
-  async function start() {
-    const current = { abort: new AbortController(), announcer: createAnnouncer() } as NonNullable<typeof run>;
+  function patchAssistant(current: Run, patch: Partial<ChatMessage>) {
+    messages = messages.map((m) => (m.id === current.assistantId ? { ...m, ...patch } : m));
+  }
+
+  // Commits the transition to loading before any host code runs, so a callback that sends or stops sees a run in
+  // flight and cannot start a second one.
+  function begin(request: readonly ChatMessage[]): Run {
+    const current: Run = { abort: new AbortController(), announcer: createAnnouncer(), request };
     run = current;
     phase = "loading";
     error = undefined;
+    failed = undefined;
     say(labels().thinking);
     publish();
-    const live = () => run === current;
+    return current;
+  }
 
+  async function execute(current: Run) {
+    if (run !== current) return;
+    let failure: { thrown: unknown } | undefined;
     try {
-      for await (const chunk of options.adapter.send({ messages }, current.abort.signal)) {
-        if (!live()) return;
+      for await (const chunk of options.adapter.send({ messages: current.request }, current.abort.signal)) {
+        if (run !== current) return;
         if (chunk === "") continue;
-        if (current.assistantId === undefined) {
+        const first = current.assistantId === undefined;
+        if (first) {
           current.assistantId = newId();
           messages = [...messages, { id: current.assistantId, role: "assistant", content: chunk }];
           phase = "streaming";
         } else {
-          patchAssistant({ content: (messages.find((m) => m.id === current.assistantId)?.content ?? "") + chunk });
+          patchAssistant(current, { content: assistantText(current) + chunk });
         }
-        const full = messages.find((m) => m.id === current.assistantId)?.content ?? "";
-        say(current.announcer.chunk(full));
+        say(current.announcer.chunk(assistantText(current)));
         publish();
+        if (first) host(() => options.onMessagesChange?.(messages));
       }
-      if (!live()) return;
-      const full = messages.find((m) => m.id === current.assistantId)?.content ?? "";
-      say(current.announcer.finish(full));
-      patchAssistant({ status: "complete" });
-      phase = "idle";
-      run = null;
-      if (current.assistantId) options.onMessagesChange?.(messages);
-      publish();
     } catch (thrown) {
-      if (!live() || isAbort(thrown)) return;
-      error = thrown;
-      phase = current.assistantId === undefined ? "error" : "error-mid-stream";
-      patchAssistant({ status: "error" });
-      run = null;
-      options.onMessagesChange?.(messages);
-      options.onError?.(thrown);
-      publish();
+      failure = { thrown };
     }
+    if (run !== current) return;
+    run = null;
+
+    if (failure) {
+      error = failure.thrown;
+      phase = current.assistantId === undefined ? "error" : "error-mid-stream";
+      failed = { request: current.request, partialId: current.assistantId };
+      if (current.assistantId) patchAssistant(current, { status: "error" });
+    } else {
+      say(current.announcer.finish(assistantText(current)));
+      patchAssistant(current, { status: "complete" });
+      phase = "idle";
+    }
+    publish();
+    if (current.assistantId) host(() => options.onMessagesChange?.(messages));
+    if (failure) host(() => options.onError?.(failure.thrown));
   }
 
   function send(text: string, detail?: string): boolean {
     const content = text.trim();
     if (!content || !canSend()) return false;
     const message: ChatMessage = { id: newId(), role: "user", content, ...(detail === undefined ? {} : { detail }) };
-    setMessages([...messages, message]);
-    void start();
+    messages = [...messages, message];
+    const current = begin(messages);
+    host(() => options.onMessagesChange?.(messages));
+    void execute(current);
     return true;
   }
 
@@ -226,20 +268,31 @@ export function createChatController(initial: ChatControllerOptions): ChatContro
       stopping.abort.abort();
       run = null;
       phase = "stopped";
-      messages = stopping.assistantId ? messages.map((m) => (m.id === stopping.assistantId ? { ...m, status: "stopped" } : m)) : messages;
+      if (stopping.assistantId) patchAssistant(stopping, { status: "stopped" });
       say(labels().stopped);
-      options.onMessagesChange?.(messages);
       publish();
+      if (stopping.assistantId) host(() => options.onMessagesChange?.(messages));
     },
     retry() {
-      if (!controller.getSnapshot().showsRetry || !canSend()) return false;
-      if (phase === "error-mid-stream") setMessages(messages.filter((m) => m.status !== "error"));
-      void start();
+      if (!failed || !canSend()) return false;
+      const { request, partialId } = failed;
+      const dropped = partialId !== undefined;
+      if (dropped) messages = messages.filter((m) => m.id !== partialId);
+      const current = begin(request);
+      if (dropped) host(() => options.onMessagesChange?.(messages));
+      void execute(current);
       return true;
     },
-    append(message) {
-      setMessages([...messages, { ...message, id: message.id ?? newId() }]);
+    acknowledgeAnnouncements(throughId) {
+      const rest = announcements.filter((a) => a.id > throughId);
+      if (rest.length === announcements.length) return;
+      announcements = rest;
       publish();
+    },
+    append(message) {
+      messages = [...messages, { ...message, id: message.id ?? newId() }];
+      publish();
+      host(() => options.onMessagesChange?.(messages));
     },
     configure(next) {
       const wasOnline = online();

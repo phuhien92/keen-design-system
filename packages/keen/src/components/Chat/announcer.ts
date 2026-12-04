@@ -1,8 +1,9 @@
 // What the polite live region says while a reply streams: only text not yet said, cut at sentence ends.
 
-// A sentence end is . ! ? or … (plus closing quotes or brackets) followed by whitespace, or a newline. Requiring the
-// whitespace keeps "3.14" and "e.g." mid-chunk from being cut, and the closing flush says whatever is left.
-const sentenceEnd = /[.!?…]["')\]]*(?=\s)|\n/g;
+// A sentence ends at . ! ? or … (plus closing quotes or brackets) followed by whitespace, at a newline, or at a
+// full-width 。！？ (which no space follows). Requiring whitespace after . keeps decimals such as 3.14 whole; an
+// abbreviation such as "e.g. " is cut like any sentence end, and the closing flush says whatever is left.
+const sentenceEnd = /[.!?…]["'”’)\]]*(?=\s)|[。！？]["'”’)\]」』]*|\n/g;
 
 export interface Announcer {
   /** The text newly worth saying after the reply grew to `full`, or null. */

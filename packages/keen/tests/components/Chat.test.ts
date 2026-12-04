@@ -325,8 +325,163 @@ describe("announcer", () => {
   });
 });
 
+describe("announcer boundaries", () => {
+  it("cuts after a curly closing quote and at a full-width stop with no space after", () => {
+    const announcer = createAnnouncer();
+    expect(announcer.chunk("She said “go.” Then")).toBe("She said “go.”");
+    expect(createAnnouncer().chunk("今日は晴れです。明日")).toBe("今日は晴れです。");
+  });
+});
+
+describe("Retry keeps the failed request", () => {
+  it("resends the original request and removes only that attempt's partial, keeping appended turns and earlier errors", async () => {
+    const script = scripted();
+    const earlier: ChatMessage = { id: "old", role: "assistant", content: "Earlier cut off", status: "error" };
+    const chat = createChatController({ adapter: script.adapter, initialMessages: [earlier] });
+    chat.send("Hello");
+    await script.chunk("Half");
+    chat.append({ role: "user", content: "dictated meanwhile", id: "dictated" });
+    await script.fail(new Error("cut off"));
+
+    chat.retry();
+
+    expect(script.requests[1]).toEqual(script.requests[0]);
+    expect(chat.getSnapshot().messages.map((m) => m.id)).toEqual(["old", expect.any(String), "dictated"]);
+  });
+
+  it("is available after an adapter rejection that happens to be an AbortError the host did not ask for", async () => {
+    const script = scripted();
+    const chat = createChatController({ adapter: script.adapter });
+    chat.send("Hello");
+    await script.fail(Object.assign(new Error("timeout"), { name: "AbortError" }));
+    expect(chat.getSnapshot()).toMatchObject({ state: "error", showsRetry: true });
+    expect(chat.retry()).toBe(true);
+  });
+});
+
+describe("host callbacks", () => {
+  it("report added messages and terminal updates, not stops or errors before any text", async () => {
+    const script = scripted();
+    const counts: number[] = [];
+    const chat = createChatController({ adapter: script.adapter, onMessagesChange: (m) => counts.push(m.length) });
+    chat.send("one");
+    await script.fail(new Error("x"));
+    chat.retry();
+    chat.stop();
+    expect(counts).toEqual([1]);
+
+    chat.send("two");
+    await script.chunk("Answer");
+    await script.end();
+    expect(counts).toEqual([1, 2, 3, 3]);
+  });
+
+  it("cannot start a second request or stall the first by acting inside the send callback", async () => {
+    const script = scripted();
+    let chat!: ReturnType<typeof createChatController>;
+    let inner: boolean | undefined;
+    chat = createChatController({
+      adapter: script.adapter,
+      onMessagesChange: () => {
+        if (inner === undefined) inner = chat.send("second");
+      },
+    });
+    chat.send("first");
+    expect(inner).toBe(false);
+    expect(script.requests).toHaveLength(1);
+  });
+
+  it("do not call the adapter when a callback stops the run first", () => {
+    const script = scripted();
+    let chat!: ReturnType<typeof createChatController>;
+    chat = createChatController({ adapter: script.adapter, onMessagesChange: () => chat.stop() });
+    chat.send("first");
+    expect(script.requests).toHaveLength(0);
+    expect(chat.getSnapshot().state).toBe("stopped");
+  });
+
+  it("do not skip publishing when a completion callback throws", async () => {
+    const script = scripted();
+    const chat = createChatController({
+      adapter: script.adapter,
+      onMessagesChange: (m) => {
+        if (m.at(-1)?.status === "complete") throw new Error("host bug");
+      },
+    });
+    const uncaught = vi.fn();
+    process.once("uncaughtException", uncaught);
+    chat.send("Hello");
+    await script.chunk("Done");
+    await script.end();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off("uncaughtException", uncaught);
+    expect(chat.getSnapshot().state).toBe("completed");
+  });
+});
+
+describe("rate limit clock", () => {
+  it("counts down about once a second and never says the ticks", () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    const chat = createChatController({
+      adapter: scripted().adapter,
+      rateLimit: { retryAt: new Date("2026-01-01T10:00:03Z") },
+    });
+    const seen: (number | null)[] = [chat.getSnapshot().remainingMs];
+    chat.subscribe(() => seen.push(chat.getSnapshot().remainingMs));
+    vi.advanceTimersByTime(2000);
+    expect(seen).toEqual([3000, 2000, 1000]);
+    expect(chat.getSnapshot().announcements).toEqual([]);
+  });
+
+  it("wakes about every second even for a deadline months away, so the delay never overflows", () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    const chat = createChatController({
+      adapter: scripted().adapter,
+      rateLimit: { retryAt: new Date("2026-06-01T10:00:00Z") },
+    });
+    let publishes = 0;
+    chat.subscribe(() => publishes++);
+    vi.advanceTimersByTime(3500);
+    expect(publishes).toBe(3);
+    expect(chat.getSnapshot().rateLimited).toBe(true);
+  });
+
+  it("shows the notice only once a reply set during it ends, and sending and Retry resume after expiry", async () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    const script = scripted();
+    const chat = createChatController({ adapter: script.adapter });
+    chat.send("Hello");
+    chat.configure({ rateLimit: { retryAt: new Date("2026-01-01T10:00:05Z") } });
+    expect(chat.getSnapshot()).toMatchObject({ rateLimited: true, noticeShown: false });
+
+    await vi.advanceTimersByTimeAsync(0);
+    script.fail(new Error("network"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chat.getSnapshot()).toMatchObject({ state: "rate-limited", noticeShown: true, showsRetry: true });
+    expect(chat.retry()).toBe(false);
+
+    vi.advanceTimersByTime(5001);
+    expect(chat.getSnapshot().noticeShown).toBe(false);
+    expect(chat.retry()).toBe(true);
+  });
+});
+
+describe("announcements are delivered once", () => {
+  it("drop through the acknowledged id and keep later ones", async () => {
+    const script = scripted();
+    const chat = createChatController({ adapter: script.adapter });
+    chat.send("Hello");
+    await script.chunk("One. Two");
+    const [first, second] = chat.getSnapshot().announcements;
+    chat.acknowledgeAnnouncements(first?.id ?? 0);
+    expect(chat.getSnapshot().announcements).toEqual([second]);
+    chat.acknowledgeAnnouncements(second?.id ?? 0);
+    expect(chat.getSnapshot().announcements).toEqual([]);
+  });
+});
+
 describe("focus", () => {
-  const idle: ControlsView = { showsStop: false, showsRetry: false, rateLimited: false };
+  const idle: ControlsView = { showsStop: false, showsRetry: false, noticeShown: false };
   const running: ControlsView = { ...idle, showsStop: true };
 
   it("returns to the input when the focused Stop or Retry disappears", () => {
@@ -341,8 +496,10 @@ describe("focus", () => {
   });
 
   it("moves to the notice when the rate-limit notice replaces the input, and back when it lifts", () => {
-    const limited = { ...idle, rateLimited: true };
+    const limited = { ...idle, noticeShown: true };
     expect(focusTarget(idle, limited, "input")).toBe("notice");
+    expect(focusTarget(idle, limited, "leading")).toBe("notice");
+    expect(focusTarget(running, limited, "stop")).toBe("notice");
     expect(focusTarget(idle, limited, "other")).toBeNull();
     expect(focusTarget(limited, idle, "notice")).toBe("input");
     expect(focusTarget(limited, idle, "other")).toBeNull();

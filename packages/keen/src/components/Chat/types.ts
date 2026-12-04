@@ -1,4 +1,4 @@
-// Chat's data types and default labels. docs/components/chat.json owns both; a test keeps them equal.
+// Chat's data types and default labels. docs/components/chat.json owns both; a test keeps the default labels equal.
 export type ChatRole = "user" | "assistant";
 
 export interface ChatMessage {
