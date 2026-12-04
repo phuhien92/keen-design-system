@@ -6,7 +6,7 @@
 
 A provider-agnostic AI chat panel. Keen renders the conversation, streams the assistant reply, and owns keyboard, focus, and screen-reader behavior. The host connects its AI provider through an adapter and keeps the conversation.
 
-**Design:** [`design/keen.pen`](../../design/keen.pen). The .pen file is the visual review artifact, drawn by the design agent. Its variables block is generated from tokens/*.json and design/canvas.json by pnpm tokens:build, so it is never edited by hand. Each layer that draws a part carries keen-part metadata naming its component, part, and element; that metadata, not the layer name, links the design to this contract. Pen 0.3 cannot bind width or height to a variable, so chat.message-max-width and chat.composer-height are applied as numbers and named in the metadata's sizes.
+**Design:** [`design/keen.pen`](../../design/keen.pen). The .pen file is the visual review artifact, drawn by the design agent. Its variables block is generated from tokens/*.json and design/canvas.json by pnpm tokens:build, so it is never edited by hand. The optional name line is shown in design/exports/chat-names-light.png and design/exports/chat-names-dark.png. Each layer that draws a part carries keen-part metadata naming its component, part, and element; that metadata, not the layer name, links the design to this contract. Pen 0.3 cannot bind width or height to a variable, so chat.message-max-width and chat.composer-height are applied as numbers and named in the metadata's sizes.
 
 ## Host boundary
 
@@ -58,7 +58,7 @@ A provider-agnostic AI chat panel. Keen renders the conversation, streams the as
 | `log` | `div > ol` |  | Scrollable conversation. One li per message, notice, or pending reply. |
 | `message-user` | `li` | `bubble` | User text in an end-aligned bubble. |
 | `message-assistant` | `li` | `bubble`, `status` | Assistant text in a start-aligned bubble, plus a status line when stopped. |
-| `message-name` (not drawn) | `span` |  | The visible name line above a message, shown only with showNames: the speaker name, then the detail. Not drawn yet; the design adds it in the next piece. |
+| `message-name` | `span` |  | The visible name line above a message, shown only with showNames: the speaker name, then the detail. |
 | `message-pending` | `li` | `bubble` | Thinking indicator shown while loading. |
 | `error-notice` | `li > div[role=alert]` | `title`, `detail`, `retry` | Error title, detail, and the Retry button. |
 | `empty` (slot) | `div` | `icon`, `title`, `body`, `suggestions` | Default icon, title, and body, or the empty slot. |
@@ -228,8 +228,8 @@ Properties are CSS properties; `divider-color` is a one-sided border. A binding 
 | `offline-banner` | `detail` | color |  | `color.semantic.text-primary` | drawn |
 | `log` |  | padding |  | `space.semantic.inset-md` | drawn |
 | `log` |  | gap |  | `chat.message-gap` | drawn |
-| `message-name` |  | color |  | `color.semantic.text-subtle` | not drawn |
-| `message-name` |  | font-size |  | `font.semantic.size-caption` | not drawn |
+| `message-name` |  | color |  | `color.semantic.text-subtle` | drawn |
+| `message-name` |  | font-size |  | `font.semantic.size-caption` | drawn |
 | `message-user` | `bubble` | background |  | `chat.message-user-background` | drawn |
 | `message-user` | `bubble` | color |  | `chat.message-user-text` | drawn |
 | `message-user` | `bubble` | radius |  | `chat.message-radius` | drawn |
