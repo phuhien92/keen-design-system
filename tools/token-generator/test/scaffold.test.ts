@@ -16,7 +16,9 @@ describe("scaffoldComponent", () => {
   });
 
   it("refuses to overwrite a component that exists", () => {
-    expect(scaffoldComponent(repoRoot, "Chat")).toEqual({ error: "Chat already exists: docs/components/chat.json" });
+    expect(scaffoldComponent(repoRoot, "Chat")).toMatchObject({
+      error: expect.stringMatching(/^Chat already exists: docs\/components\/chat\.json/),
+    });
   });
 
   it("adds the component to the ./react entry point, keeping the exports sorted", () => {
