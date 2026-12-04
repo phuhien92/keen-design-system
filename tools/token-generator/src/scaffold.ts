@@ -105,7 +105,7 @@ describe("${name}", () => {
 // Adds the component to the ./react entry point, keeping the export lines sorted.
 function withExport(entry: string, name: string): string {
   const line = `export { ${name} } from "./components/${name}/${name}.tsx";`;
-  const body = entry.split("\n").filter((l) => l.startsWith("export {") && l !== "export {};");
+  const body = entry.split("\n").filter((l) => l.startsWith("export ") && l !== "export {};");
   return `${[entryHeader, ...[...body, line].sort()].join("\n")}\n`;
 }
 

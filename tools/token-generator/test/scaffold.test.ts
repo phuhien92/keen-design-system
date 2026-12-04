@@ -24,7 +24,11 @@ describe("scaffoldComponent", () => {
   it("adds the component to the ./react entry point, keeping the exports sorted", () => {
     const scaffold = scaffoldComponent(repoRoot, "Button");
     if ("error" in scaffold) throw new Error(scaffold.error);
-    expect(scaffold.files["packages/keen/src/react.ts"]).toMatch(/\nexport \{ Button \} from "\.\/components\/Button\/Button\.tsx";\n$/);
+    const entry = scaffold.files["packages/keen/src/react.ts"] ?? "";
+    const button = entry.indexOf('export { Button } from "./components/Button/Button.tsx";');
+    const chat = entry.indexOf('export { Chat } from "./components/Chat/Chat.tsx";');
+    expect(button).toBeGreaterThan(-1);
+    expect(chat).toBeGreaterThan(button);
   });
 });
 
