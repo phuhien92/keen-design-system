@@ -651,6 +651,7 @@ describe("focus", () => {
 
   it("does not move focus when it is elsewhere, so streaming and errors never steal it", () => {
     expect(focusTarget(running, idle, "other")).toBeNull();
+    expect(focusTarget({ ...idle, showsRetry: true }, idle, "other")).toBeNull();
     expect(focusTarget(idle, running, "input")).toBeNull();
     expect(focusTarget(running, { ...idle, showsRetry: true }, "other")).toBeNull();
   });
